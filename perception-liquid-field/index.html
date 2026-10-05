@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Perception — Liquid Field Demo</title>
+<style>
+  :root {
+    --bg: #05070a;
+    --panel: rgba(255,255,255,0.055);
+    --line: rgba(255,255,255,0.12);
+    --text: rgba(255,255,255,0.96);
+    --muted: rgba(255,255,255,0.58);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  body {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    isolation: isolate;
+    overflow: hidden;
+    background:
+      radial-gradient(1200px 700px at 20% 15%, rgba(38,56,92,0.22), transparent 60%),
+      radial-gradient(1000px 700px at 80% 85%, rgba(22,77,74,0.16), transparent 64%),
+      linear-gradient(180deg, #05070a 0%, #070b10 100%);
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: .06;
+    mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
+  }
+  .shell {
+    position: relative;
+    z-index: 3;
+    width: 100%;
+    height: 100%;
+    padding: env(safe-area-inset-top) 5.5vw env(safe-area-inset-bottom);
+    pointer-events: none;
+  }
+  nav {
+    height: 86px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    font-weight: 700;
+    letter-spacing: .22em;
+    font-size: 14px;
+  }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.035);
+    border-radius: 999px;
+    font-size: 11px;
+    color: var(--muted);
+    backdrop-filter: blur(10px);
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #a6ffe5;
+    box-shadow: 0 0 14px rgba(166,255,229,.75);
+  }
+  .hero {
+    position: absolute;
+    left: 5.5vw;
+    top: 50%;
+    transform: translateY(-50%);
+    width: min(760px, 78vw);
+  }
+  .eyebrow {
+    color: rgba(255,255,255,.54);
+    text-transform: uppercase;
+    letter-spacing: .19em;
+    font-size: 11px;
+    margin-bottom: 18px;
+  }
+  h1 {
+    margin: 0;
+    max-width: 680px;
+    font-size: clamp(54px, 7vw, 118px);
+    line-height: .91;
+    letter-spacing: -.055em;
+    font-weight: 570;
+  }
+  .sub {
+    margin-top: 24px;
+    max-width: 540px;
+    color: rgba(255,255,255,.6);
+    font-size: clamp(15px, 1.4vw, 20px);
+    line-height: 1.5;
+  }
+  .hint {
+    position: absolute;
+    left: 5.5vw;
+    bottom: max(32px, calc(env(safe-area-inset-bottom) + 22px));
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    color: rgba(255,255,255,.42);
+    font-size: 12px;
+  }
+  .gesture {
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(255,255,255,.025);
+    backdrop-filter: blur(8px);
+  }
+  .legend {
+    position: absolute;
+    right: 5vw;
+    bottom: max(30px, calc(env(safe-area-inset-bottom) + 20px));
+    width: min(320px, 40vw);
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(5,8,12,.44);
+    backdrop-filter: blur(18px);
+    color: rgba(255,255,255,.46);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .legend b { color: rgba(255,255,255,.8); font-weight: 600; }
+  @media (max-width: 760px) {
+    nav { height: 72px; }
+    .hero { top: 46%; width: 86vw; }
+    h1 { font-size: clamp(54px, 17vw, 84px); }
+    .sub { width: 78vw; }
+    .legend { display: none; }
+    .hint { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="liquid"></canvas>
+  <div class="grain"></div>
+  <div class="shell">
+    <nav>
+      <div class="brand">PERCEPTION</div>
+      <div class="status"><span class="dot"></span> LIVE FIELD</div>
+    </nav>
+    <section class="hero">
+      <div class="eyebrow">Interactive perception field</div>
+      <h1>Turn intent into verified reality.</h1>
+      <div class="sub">Move your finger or cursor through the field. Perception responds before contact, carries momentum, and settles back into motion.</div>
+    </section>
+    <div class="hint"><div class="gesture">↝</div><span>Drag anywhere. Two fingers work too.</span></div>
+    <div class="legend"><b>Wide field:</b> attraction starts before contact. <b>Core:</b> strong deformation. <b>Release:</b> inertia continues. <b>Idle:</b> liquid resumes its own slow motion.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('liquid');
+  const ctx = canvas.getContext('2d', { alpha: true });
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let w = 0, h = 0;
+  const pointers = new Map();
+  const blobs = [];
+  const blobCount = 22;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = innerWidth; h = innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!blobs.length) seed();
+  }
+
+  function seed() {
+    const cx = w * .72, cy = h * .50;
+    const spread = Math.min(w, h) * .34;
+    for (let i = 0; i < blobCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.pow(Math.random(), .75) * spread;
+      const radius = 46 + Math.random() * 110;
+      blobs.push({
+        x: cx + Math.cos(a) * r,
+        y: cy + Math.sin(a) * r * .8,
+        vx: (Math.random() - .5) * .13,
+        vy: (Math.random() - .5) * .13,
+        baseVx: (Math.random() - .5) * .035,
+        baseVy: (Math.random() - .5) * .035,
+        r: radius,
+        phase: Math.random() * Math.PI * 2,
+        hue: 186 + Math.random() * 46,
+        alpha: .18 + Math.random() * .20,
+      });
+    }
+  }
+
+  const toLocal = e => ({ x: e.clientX, y: e.clientY });
+
+  function onDown(e) {
+    canvas.setPointerCapture?.(e.pointerId);
+    const p = toLocal(e);
+    pointers.set(e.pointerId, { ...p, px: p.x, py: p.y, vx: 0, vy: 0, active: true, strength: 1.0 });
+  }
+  function onMove(e) {
+    const p = toLocal(e);
+    const rec = pointers.get(e.pointerId) || { ...p, px: p.x, py: p.y, vx: 0, vy: 0, active: false, strength: .55 };
+    rec.vx = (p.x - rec.px) * .9;
+    rec.vy = (p.y - rec.py) * .9;
+    rec.px = p.x; rec.py = p.y;
+    rec.x = p.x; rec.y = p.y;
+    rec.active = e.buttons > 0 || e.pointerType === 'touch';
+    rec.strength = rec.active ? 1 : .62;
+    pointers.set(e.pointerId, rec);
+  }
+  function onUp(e) {
+    const rec = pointers.get(e.pointerId);
+    if (rec) {
+      rec.active = false;
+      rec.strength = .42;
+      rec.releaseAt = performance.now();
+    }
+  }
+
+  addEventListener('pointerdown', onDown, { passive: true });
+  addEventListener('pointermove', onMove, { passive: true });
+  addEventListener('pointerup', onUp, { passive: true });
+  addEventListener('pointercancel', onUp, { passive: true });
+  addEventListener('resize', resize);
+
+  function drawBlob(b, now) {
+    const pulse = 1 + Math.sin(now * .00045 + b.phase) * .06;
+    const rr = b.r * pulse;
+    const g = ctx.createRadialGradient(b.x - rr*.18, b.y - rr*.22, rr*.05, b.x, b.y, rr);
+    const innerA = b.alpha * 1.35;
+    g.addColorStop(0, `hsla(${b.hue}, 88%, 70%, ${innerA})`);
+    g.addColorStop(.42, `hsla(${b.hue+6}, 83%, 55%, ${b.alpha})`);
+    g.addColorStop(.72, `hsla(${b.hue+22}, 70%, 42%, ${b.alpha*.45})`);
+    g.addColorStop(1, `hsla(${b.hue+26}, 65%, 34%, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y, rr*1.08, rr*.88, Math.sin(b.phase + now*.0002)*.35, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  function animate(now) {
+    ctx.clearRect(0,0,w,h);
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.filter = 'blur(18px) saturate(1.25)';
+
+    for (const [id,p] of pointers) {
+      if (!p.active && p.releaseAt) {
+        const age = now - p.releaseAt;
+        p.strength = Math.max(0, .42 * (1 - age/1400));
+        p.vx *= .94; p.vy *= .94;
+        if (age > 1500) pointers.delete(id);
+      }
+    }
+
+    const fieldBase = Math.max(190, Math.min(300, Math.min(w,h)*.32));
+    for (const b of blobs) {
+      b.vx += b.baseVx * .001 + Math.sin(now*.00022 + b.phase) * .0009;
+      b.vy += b.baseVy * .001 + Math.cos(now*.00018 + b.phase) * .0007;
+
+      const homeX = w * .72, homeY = h * .50;
+      b.vx += (homeX - b.x) * .0000032;
+      b.vy += (homeY - b.y) * .0000032;
+
+      for (const p of pointers.values()) {
+        const dx = p.x - b.x, dy = p.y - b.y;
+        const dist = Math.hypot(dx,dy) || 1;
+        const core = p.active ? fieldBase*.5 : fieldBase*.42;
+        const outer = p.active ? fieldBase : fieldBase*.86;
+        if (dist < outer && p.strength > 0) {
+          const n = 1 - dist/outer;
+          const smooth = n*n*(3 - 2*n);
+          const pull = (p.active ? .13 : .055) * smooth * p.strength;
+          b.vx += (dx/dist) * pull;
+          b.vy += (dy/dist) * pull;
+
+          const coreBoost = Math.max(0, 1 - dist/core);
+          b.vx += p.vx * .012 * coreBoost * p.strength;
+          b.vy += p.vy * .012 * coreBoost * p.strength;
+
+          b.vx += (-dy/dist) * .026 * smooth * Math.sign(p.vx + .001);
+          b.vy += ( dx/dist) * .026 * smooth * Math.sign(p.vy + .001);
+        }
+      }
+
+      const margin = b.r*.35;
+      if (b.x < -margin) b.vx += .055;
+      if (b.x > w+margin) b.vx -= .055;
+      if (b.y < -margin) b.vy += .055;
+      if (b.y > h+margin) b.vy -= .055;
+
+      b.vx *= .982;
+      b.vy *= .982;
+      b.x += b.vx;
+      b.y += b.vy;
+      drawBlob(b, now);
+    }
+
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.filter = 'blur(46px)';
+    const membrane = ctx.createRadialGradient(w*.74,h*.50,40,w*.74,h*.50,Math.min(w,h)*.42);
+    membrane.addColorStop(0,'rgba(62,192,207,.055)');
+    membrane.addColorStop(.55,'rgba(66,109,213,.03)');
+    membrane.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = membrane;
+    ctx.fillRect(0,0,w,h);
+    ctx.restore();
+
+    requestAnimationFrame(animate);
+  }
+
+  resize();
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
